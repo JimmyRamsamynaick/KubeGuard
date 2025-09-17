@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kubeguard.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kubeguard.labels" . | nindent 4 }}
+data:
+  # API Configuration
+  api-config.yaml: |
+    server:
+      port: {{ .Values.api.config.server.port | default 8080 }}
+      host: {{ .Values.api.config.server.host | default "0.0.0.0" }}
+      readTimeout: {{ .Values.api.config.server.readTimeout | default "30s" }}
+      writeTimeout: {{ .Values.api.config.server.writeTimeout | default "30s" }}
+      
+    database:
+      host: {{ include "kubeguard.postgresql.host" . }}
+      port: {{ include "kubeguard.postgresql.port" . }}
+      name: {{ include "kubeguard.postgresql.database" . }}
+      sslMode: {{ .Values.api.config.database.sslMode | default "disable" }}
+      maxOpenConns: {{ .Values.api.config.database.maxOpenConns | default 25 }}
+      maxIdleConns: {{ .Values.api.config.database.maxIdleConns | default 5 }}
+      
+    redis:
+      host: {{ include "kubeguard.redis.host" . }}
+      port: {{ include "kubeguard.redis.port" . }}
+      db: {{ .Values.api.config.redis.db | default 0 }}
+      
+    security:
+      corsOrigins: {{ .Values.api.config.security.corsOrigins | toJson }}
+      rateLimitRPS: {{ .Values.api.config.security.rateLimitRPS | default 100 }}
+      
+    logging:
+      level: {{ .Values.api.config.logging.level | default "info" }}
+      format: {{ .Values.api.config.logging.format | default "json" }}
+      
+  # Scanner Configuration
+  scanner-config.yaml: |
+    scanner:
+      interval: {{ .Values.scanner.config.interval | default "5m" }}
+      timeout: {{ .Values.scanner.config.timeout | default "30s" }}
+      maxConcurrent: {{ .Values.scanner.config.maxConcurrent | default 10 }}
+      
+    vulnerabilityDB:
+      updateInterval: {{ .Values.scanner.config.vulnerabilityDB.updateInterval | default "24h" }}
+      sources:
+        {{- toYaml .Values.scanner.config.vulnerabilityDB.sources | nindent 8 }}
+        
+    policies:
+      {{- toYaml .Values.scanner.config.policies | nindent 6 }}
+      
+  # Anomaly Detector Configuration
+  anomaly-detector-config.yaml: |
+    detector:
+      interval: {{ .Values.anomalyDetector.config.interval | default "1m" }}
+      windowSize: {{ .Values.anomalyDetector.config.windowSize | default 10 }}
+      threshold: {{ .Values.anomalyDetector.config.threshold | default 0.8 }}
+      
+    models:
+      isolationForest:
+        enabled: {{ .Values.anomalyDetector.config.models.isolationForest.enabled | default true }}
+        numTrees: {{ .Values.anomalyDetector.config.models.isolationForest.numTrees | default 100 }}
+        contamination: {{ .Values.anomalyDetector.config.models.isolationForest.contamination | default 0.1 }}
+        
+      lstm:
+        enabled: {{ .Values.anomalyDetector.config.models.lstm.enabled | default true }}
+        windowSize: {{ .Values.anomalyDetector.config.models.lstm.windowSize | default 10 }}
+        hiddenSize: {{ .Values.anomalyDetector.config.models.lstm.hiddenSize | default 64 }}
+        
+      autoencoder:
+        enabled: {{ .Values.anomalyDetector.config.models.autoencoder.enabled | default true }}
+        encodingDim: {{ .Values.anomalyDetector.config.models.autoencoder.encodingDim | default 32 }}
+        
+    metrics:
+      {{- toYaml .Values.anomalyDetector.config.metrics | nindent 6 }}
+      
+  # Alerting Configuration
+  alerting-config.yaml: |
+    alerting:
+      enabled: {{ .Values.alerting.enabled | default true }}
+      
+      slack:
+        enabled: {{ .Values.alerting.slack.enabled | default false }}
+        channel: {{ .Values.alerting.slack.channel | default "#security-alerts" }}
+        
+      email:
+        enabled: {{ .Values.alerting.email.enabled | default false }}
+        smtpHost: {{ .Values.alerting.email.smtpHost | default "" }}
+        smtpPort: {{ .Values.alerting.email.smtpPort | default 587 }}
+        from: {{ .Values.alerting.email.from | default "" }}
+        
+      webhook:
+        enabled: {{ .Values.alerting.webhook.enabled | default false }}
+        url: {{ .Values.alerting.webhook.url | default "" }}
+        
+      rules:
+        {{- toYaml .Values.alerting.rules | nindent 8 }}
+        
+  # Monitoring Configuration
+  monitoring-config.yaml: |
+    monitoring:
+      enabled: {{ .Values.monitoring.enabled | default true }}
+      metricsPort: {{ .Values.monitoring.metricsPort | default 9090 }}
+      
+      prometheus:
+        enabled: {{ .Values.monitoring.prometheus.enabled | default true }}
+        scrapeInterval: {{ .Values.monitoring.prometheus.scrapeInterval | default "30s" }}
+        
+      grafana:
+        enabled: {{ .Values.monitoring.grafana.enabled | default true }}
+        
+    healthCheck:
+      enabled: {{ .Values.monitoring.healthCheck.enabled | default true }}
+      interval: {{ .Values.monitoring.healthCheck.interval | default "30s" }}
+      timeout: {{ .Values.monitoring.healthCheck.timeout | default "5s" }}

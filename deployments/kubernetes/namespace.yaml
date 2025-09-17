@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kubeguard
+  labels:
+    name: kubeguard
+    app.kubernetes.io/name: kubeguard
+    app.kubernetes.io/instance: kubeguard
+    app.kubernetes.io/version: "1.0.0"
+    app.kubernetes.io/component: namespace
+    app.kubernetes.io/part-of: kubeguard
+    app.kubernetes.io/managed-by: kubectl
+  annotations:
+    description: "KubeGuard - Kubernetes Security Monitoring and Anomaly Detection Platform"
+    contact: "team@kubeguard.io"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: kubeguard-limits
+  namespace: kubeguard
+  labels:
+    app.kubernetes.io/name: kubeguard
+    app.kubernetes.io/instance: kubeguard
+    app.kubernetes.io/component: limit-range
+spec:
+  limits:
+  - default:
+      cpu: "1000m"
+      memory: "1Gi"
+    defaultRequest:
+      cpu: "100m"
+      memory: "128Mi"
+    type: Container
+  - max:
+      cpu: "4000m"
+      memory: "8Gi"
+    min:
+      cpu: "50m"
+      memory: "64Mi"
+    type: Container
+  - max:
+      storage: "100Gi"
+    type: PersistentVolumeClaim
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: kubeguard-quota
+  namespace: kubeguard
+  labels:
+    app.kubernetes.io/name: kubeguard
+    app.kubernetes.io/instance: kubeguard
+    app.kubernetes.io/component: resource-quota
+spec:
+  hard:
+    requests.cpu: "10"
+    requests.memory: "20Gi"
+    limits.cpu: "20"
+    limits.memory: "40Gi"
+    persistentvolumeclaims: "10"
+    requests.storage: "500Gi"
+    pods: "50"
+    services: "20"
+    secrets: "50"
+    configmaps: "50"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubeguard-network-policy
+  namespace: kubeguard
+  labels:
+    app.kubernetes.io/name: kubeguard
+    app.kubernetes.io/instance: kubeguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 8080  # API
+    - protocol: TCP
+      port: 3000  # Web UI
+    - protocol: TCP
+      port: 9090  # Metrics
+  egress:
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443   # HTTPS
+    - protocol: TCP
+      port: 53    # DNS
+    - protocol: UDP
+      port: 53    # DNS
+  - to:
+    - podSelector: {}
+    ports:
+    - protocol: TCP
+      port: 5432  # PostgreSQL
+    - protocol: TCP
+      port: 6379  # Redis
+    - protocol: TCP
+      port: 8080  # Internal API calls
+    - protocol: TCP
+      port: 9090  # Metrics

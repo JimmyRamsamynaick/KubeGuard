@@ -1,0 +1,415 @@
+# Default values for kubeguard
+# This is a YAML-formatted file.
+
+# Global configuration
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+# KubeGuard API Server configuration
+api:
+  enabled: true
+  replicaCount: 2
+  
+  image:
+    repository: kubeguard/api
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    port: 8080
+    targetPort: 8080
+    annotations: {}
+  
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: kubeguard.local
+        paths:
+          - path: /api
+            pathType: Prefix
+    tls: []
+  
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+  
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage: 80
+  
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # Environment variables
+  env:
+    - name: LOG_LEVEL
+      value: "info"
+    - name: METRICS_ENABLED
+      value: "true"
+  
+  # Configuration
+  config:
+    database:
+      host: "kubeguard-postgresql"
+      port: 5432
+      name: "kubeguard"
+      user: "kubeguard"
+      sslMode: "disable"
+    redis:
+      host: "kubeguard-redis-master"
+      port: 6379
+      db: 0
+    security:
+      jwtSecret: "your-jwt-secret-here"
+      encryptionKey: "your-encryption-key-here"
+    anomaly:
+      detectionInterval: "1m"
+      windowSize: "30m"
+      thresholdFactor: 2.5
+
+# KubeGuard Web UI configuration
+web:
+  enabled: true
+  replicaCount: 2
+  
+  image:
+    repository: kubeguard/web
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 3000
+    annotations: {}
+  
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/rewrite-target: /
+    hosts:
+      - host: kubeguard.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+  
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# KubeGuard Scanner configuration
+scanner:
+  enabled: true
+  replicaCount: 1
+  
+  image:
+    repository: kubeguard/scanner
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+    requests:
+      cpu: 1000m
+      memory: 1Gi
+  
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # Scanner configuration
+  config:
+    scanInterval: "5m"
+    vulnerabilityDatabases:
+      - "https://github.com/aquasecurity/trivy-db"
+    policies:
+      - name: "security-baseline"
+        enabled: true
+      - name: "cis-kubernetes"
+        enabled: true
+
+# KubeGuard Anomaly Detector configuration
+anomalyDetector:
+  enabled: true
+  replicaCount: 1
+  
+  image:
+    repository: kubeguard/anomaly-detector
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+  
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  
+  # ML configuration
+  config:
+    models:
+      isolationForest:
+        enabled: true
+        numTrees: 100
+        sampleSize: 256
+      lstm:
+        enabled: true
+        windowSize: 10
+        hiddenSize: 50
+      autoencoder:
+        enabled: true
+        inputSize: 10
+        hiddenSize: 5
+
+# PostgreSQL configuration (using Bitnami chart)
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: "kubeguard-postgres"
+    username: "kubeguard"
+    password: "kubeguard-password"
+    database: "kubeguard"
+  
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: ""
+    
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+
+# Redis configuration (using Bitnami chart)
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "kubeguard-redis"
+  
+  master:
+    persistence:
+      enabled: true
+      size: 8Gi
+      storageClass: ""
+    
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 250m
+        memory: 256Mi
+
+# Prometheus configuration (optional)
+prometheus:
+  enabled: false
+  server:
+    persistentVolume:
+      enabled: true
+      size: 50Gi
+    
+    resources:
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+      requests:
+        cpu: 1000m
+        memory: 2Gi
+
+# Grafana configuration (optional)
+grafana:
+  enabled: false
+  persistence:
+    enabled: true
+    size: 10Gi
+  
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+
+# ServiceAccount configuration
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# RBAC configuration
+rbac:
+  create: true
+  rules:
+    - apiGroups: [""]
+      resources: ["pods", "nodes", "services", "endpoints", "namespaces"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["apps"]
+      resources: ["deployments", "replicasets", "daemonsets", "statefulsets"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["networking.k8s.io"]
+      resources: ["networkpolicies", "ingresses"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["security.istio.io"]
+      resources: ["authorizationpolicies", "peerauthentications"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["metrics.k8s.io"]
+      resources: ["nodes", "pods"]
+      verbs: ["get", "list"]
+
+# Pod Security Policy (deprecated in K8s 1.25+)
+podSecurityPolicy:
+  enabled: false
+
+# Pod Security Standards
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  fsGroup: 65534
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65534
+
+# Network Policy
+networkPolicy:
+  enabled: false
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: monitoring
+        - namespaceSelector:
+            matchLabels:
+              name: ingress-nginx
+  egress:
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 5432  # PostgreSQL
+        - protocol: TCP
+          port: 6379  # Redis
+        - protocol: TCP
+          port: 443   # HTTPS
+        - protocol: TCP
+          port: 53    # DNS
+        - protocol: UDP
+          port: 53    # DNS
+
+# Monitoring and observability
+monitoring:
+  enabled: true
+  serviceMonitor:
+    enabled: false
+    namespace: ""
+    labels: {}
+    interval: 30s
+    scrapeTimeout: 10s
+  
+  prometheusRule:
+    enabled: false
+    namespace: ""
+    labels: {}
+    rules: []
+
+# Backup configuration
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  retention: "30d"
+  storage:
+    type: "s3"
+    config:
+      bucket: "kubeguard-backups"
+      region: "us-west-2"
+
+# Alerting configuration
+alerting:
+  enabled: true
+  webhook:
+    enabled: false
+    url: ""
+  slack:
+    enabled: false
+    channel: "#security-alerts"
+    token: ""
+  email:
+    enabled: false
+    smtp:
+      host: ""
+      port: 587
+      username: ""
+      password: ""
+    from: "kubeguard@company.com"
+    to: ["security-team@company.com"]
+
+# Custom annotations and labels
+commonAnnotations: {}
+commonLabels: {}
+
+# Pod disruption budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  # maxUnavailable: 1
+
+# Init containers
+initContainers: []
+
+# Additional volumes
+extraVolumes: []
+
+# Additional volume mounts
+extraVolumeMounts: []
+
+# Additional containers
+extraContainers: []
