@@ -106,8 +106,27 @@ function Dashboard() {
       
       // Load dashboard metrics
       const metrics = await apiService.getDashboardMetrics();
-      setDashboardData(metrics);
-      actions.setMetrics(metrics);
+      
+      // Process the metrics to calculate totals from objects
+      const processedMetrics = {
+        ...metrics,
+        // Calculate total vulnerabilities from the object
+        totalVulnerabilities: metrics.vulnerabilities ? 
+          (metrics.vulnerabilities.critical || 0) + 
+          (metrics.vulnerabilities.high || 0) + 
+          (metrics.vulnerabilities.medium || 0) + 
+          (metrics.vulnerabilities.low || 0) : 0,
+        // Calculate total alerts from the object  
+        totalAlerts: metrics.alerts ?
+          (metrics.alerts.critical || 0) + 
+          (metrics.alerts.warning || 0) + 
+          (metrics.alerts.info || 0) : 0,
+        // Extract critical alerts specifically
+        criticalAlerts: metrics.alerts?.critical || 0
+      };
+      
+      setDashboardData(processedMetrics);
+      actions.setMetrics(processedMetrics);
       
       setLastUpdated(new Date());
     } catch (err) {
@@ -118,7 +137,7 @@ function Dashboard() {
       setDashboardData({
         totalPods: 52,
         healthyPods: 47,
-        vulnerabilities: 11,
+        totalVulnerabilities: 11,
         criticalAlerts: 2,
         clusters: 1,
         namespaces: 5,
@@ -191,7 +210,7 @@ function Dashboard() {
         <Grid item xs={12} sm={6} md={3}>
           <MetricCard
             title="Vulnerabilities"
-            value={dashboardData?.vulnerabilities || 0}
+            value={dashboardData?.totalVulnerabilities || 0}
             icon={<WarningIcon sx={{ fontSize: 40 }} />}
             color="warning.main"
             trend={-8}
